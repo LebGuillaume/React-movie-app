@@ -1,7 +1,85 @@
 import React from 'react'
+import {useEffect, useState} from 'react';
+import Search from "./components/search.jsx";
+import Spinner from "./components/spinner.jsx";
+import MovieCards from "./components/MovieCards.jsx";
+const API_BASE_URL = 'https://api.themoviedb.org/3';
+const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
+const API_OPTIONS = {
+  method: 'GET',
+  headers: {
+    accept: 'application/json',
+    authorization: `Bearer  ${API_KEY}`,
+  }
+}
 
 export const App = () => {
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const[errorMessage, setErrorMessage] = React.useState('');
+  const [movieList, setMovieList] = React.useState([]);
+  const [isLoading, setIsLoading] = React.useState(false);
+  const fetchMovies = async (query = '') => {
+    setIsLoading(true);
+    setErrorMessage('')
+    try{
+      const endpoint = query ?
+        `${API_BASE_URL}/search/movie?query=${encodeURIComponent(query)}`
+        :`${API_BASE_URL}/discover/movie?sort_by=popularity.desc`;
+      const response = await fetch(endpoint, API_OPTIONS);
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch movies");
+      }
+      const data = await response.json();
+      if(data.response === 'False'){
+        setErrorMessage('Could not find movies from API');
+        setMovieList([]);
+        return;
+      }
+      setMovieList(data.results || []);
+
+
+    } catch(error){
+      console.log(`Error fetching movies : ${error}`);
+      setErrorMessage('Something went wrong');
+    } finally {
+      setIsLoading(false);
+    }
+
+  }
+
+  useEffect(() => {
+    fetchMovies(searchTerm);
+  }, [searchTerm]);
   return (
-    <div>App</div>
+    <main>
+      <div className="pattern">
+        <div className="wrapper">
+          <header>
+            <img src="./hero-bg.jpg" alt="Hero banner"/>
+            <h1>Find <span className="text-gradient">Movies</span> You'll enjoy Without the hassle</h1>
+            <Search searchTerm={searchTerm}  setSearchTerm={setSearchTerm} />
+          </header>
+          <section className="all-movies">
+            <h2 className="mt-[40px]">All Movies</h2>
+            {isLoading ? (
+              <Spinner />
+            ) : errorMessage ? (
+              <p className="text-red-500">{errorMessage}</p>
+            ) : (
+              <ul>
+                {movieList.map((movie) => (
+                  <MovieCards key={movie.id} movie={movie} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <h1 className="text-white">{searchTerm}</h1>
+      </div>
+
+    </main>
   )
 }
+ export default App;
